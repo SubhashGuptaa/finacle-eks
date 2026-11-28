@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -6,51 +7,74 @@ pipeline {
         disableConcurrentBuilds()
     }
 
+    environment {
+        TF_IN_AUTOMATION = 'true'
+    }
+
     stages {
 
-        stage('Verify Jenkins Agent') {
+        stage('Checkout Verification') {
             steps {
-                echo 'FINACLE DevOps Pipeline Started'
+                echo 'FINACLE source code checked out from GitHub'
 
                 sh '''
-                    echo "Build User:"
-                    whoami
-
-                    echo "Workspace:"
-                    pwd
-
-                    echo "Git Version:"
-                    git --version
-                '''
-            }
-        }
-
-        stage('Verify GitHub Repository') {
-            steps {
-                sh '''
-                    echo "Repository Information:"
                     git log -1 --oneline
-
-                    echo "Current Branch:"
                     git branch --show-current
                 '''
             }
         }
 
-        stage('Pipeline Success') {
+        stage('Terraform Version') {
             steps {
-                echo 'FINACLE CI Pipeline Completed Successfully!'
+                sh 'terraform version'
+            }
+        }
+
+        stage('Terraform Format') {
+            steps {
+                dir('terraform/environments/dev') {
+                    sh 'terraform fmt -check -diff'
+                }
+            }
+        }
+
+        stage('Terraform Init') {
+            steps {
+                dir('terraform/environments/dev') {
+                    sh 'terraform init -backend=false -input=false'
+                }
+            }
+        }
+
+        stage('Terraform Validate') {
+            steps {
+                dir('terraform/environments/dev') {
+                    sh 'terraform validate'
+                }
+            }
+        }
+
+        stage('Terraform Plan') {
+            steps {
+                dir('terraform/environments/dev') {
+                    sh 'terraform plan -input=false -no-color'
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'FINACLE Pipeline: SUCCESS'
+            echo 'FINACLE Terraform CI: SUCCESS'
         }
 
         failure {
-            echo 'FINACLE Pipeline: FAILED'
+            echo 'FINACLE Terraform CI: FAILED'
+        }
+
+        always {
+            echo 'FINACLE pipeline execution completed'
         }
     }
 }
+
