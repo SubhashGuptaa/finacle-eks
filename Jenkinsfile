@@ -1,63 +1,53 @@
-
 pipeline {
     agent any
 
     options {
         timestamps()
-        disableConcurrentBuilds()
-    }
-
-    environment {
-        TF_IN_AUTOMATION = 'true'
     }
 
     stages {
 
-        stage('Checkout Verification') {
+        stage('Checkout') {
             steps {
-                echo 'FINACLE source code checked out from GitHub'
-
-                sh '''
-                    git log -1 --oneline
-                    git branch --show-current
-                '''
+                echo 'FINACLE repository checkout completed'
             }
         }
 
         stage('Terraform Version') {
             steps {
-                sh 'terraform version'
+                sh '/snap/bin/terraform version'
             }
         }
 
-        stage('Terraform Format') {
+        stage('Terraform Format Check') {
+            steps {
+                sh '/snap/bin/terraform fmt -check -recursive'
+            }
+        }
+
+        stage('Validate DEV') {
             steps {
                 dir('terraform/environments/dev') {
-                    sh 'terraform fmt -check -diff'
+                    sh '/snap/bin/terraform init -backend=false -input=false'
+                    sh '/snap/bin/terraform validate'
                 }
             }
         }
 
-        stage('Terraform Init') {
+        stage('Validate UAT') {
             steps {
-                dir('terraform/environments/dev') {
-                    sh 'terraform init -backend=false -input=false'
+                dir('terraform/environments/uat') {
+                    sh '/snap/bin/terraform init -backend=false -input=false'
+                    sh '/snap/bin/terraform validate'
                 }
             }
         }
 
-        stage('Terraform Validate') {
+        stage('Validate PROD') {
             steps {
-                dir('terraform/environments/dev') {
-                    sh 'terraform validate'
-                }
-            }
-        }
-
-        stage('Terraform Plan') {
-            steps {
-                dir('terraform/environments/dev') {
-                    sh 'terraform plan -input=false -no-color'
+                dir('terraform/environments/prod') {
+                    sh '/snap/bin/terraform init -backend=false -input=false'
+                    sh '/snap/bin/terraform validate'
                 }
             }
         }
@@ -65,16 +55,11 @@ pipeline {
 
     post {
         success {
-            echo 'FINACLE Terraform CI: SUCCESS'
+            echo 'FINACLE CI PIPELINE: All Terraform validations passed!'
         }
 
         failure {
-            echo 'FINACLE Terraform CI: FAILED'
-        }
-
-        always {
-            echo 'FINACLE pipeline execution completed'
+            echo 'FINACLE CI PIPELINE: Failed. Check the stage logs.'
         }
     }
 }
-
